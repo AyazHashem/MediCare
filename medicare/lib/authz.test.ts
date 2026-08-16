@@ -32,7 +32,7 @@ describe("requireSession", () => {
   })
 
   it("returns the session user when present", () => {
-    const user = { id: "u1", email: "a@b.com", role: "PATIENT" }
+    const user = { id: "u1", email: "a@b.com", role: "PATIENT", profileId: null }
     const result = requireSession({ user })
     expect(result).toEqual({ ok: true, value: user })
   })
@@ -49,7 +49,7 @@ describe("requirePatientSelfOrAssignedDoctor", () => {
 
   it("returns 404 when the patient record does not exist", async () => {
     mockPrisma.patient.findUnique.mockResolvedValue(null)
-    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT" } }
+    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT", profileId: null } }
     const result = await requirePatientSelfOrAssignedDoctor(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(404)
@@ -57,7 +57,7 @@ describe("requirePatientSelfOrAssignedDoctor", () => {
 
   it("allows a patient to access their own record", async () => {
     mockPrisma.patient.findUnique.mockResolvedValue(patient)
-    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT" } }
+    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT", profileId: null } }
     const result = await requirePatientSelfOrAssignedDoctor(session, "patient-1")
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.value.patient).toEqual(patient)
@@ -65,7 +65,7 @@ describe("requirePatientSelfOrAssignedDoctor", () => {
 
   it("denies (404) a patient accessing another patient's record", async () => {
     mockPrisma.patient.findUnique.mockResolvedValue(patient)
-    const session = { user: { id: "user-someone-else", email: "x@y.com", role: "PATIENT" } }
+    const session = { user: { id: "user-someone-else", email: "x@y.com", role: "PATIENT", profileId: null } }
     const result = await requirePatientSelfOrAssignedDoctor(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(404)
@@ -78,7 +78,7 @@ describe("requirePatientSelfOrAssignedDoctor", () => {
       doctorId: "doctor-1",
       patientId: "patient-1",
     })
-    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR" } }
+    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR", profileId: null } }
     const result = await requirePatientSelfOrAssignedDoctor(session, "patient-1")
     expect(result.ok).toBe(true)
   })
@@ -87,7 +87,7 @@ describe("requirePatientSelfOrAssignedDoctor", () => {
     mockPrisma.patient.findUnique.mockResolvedValue(patient)
     mockPrisma.doctor.findUnique.mockResolvedValue({ id: "doctor-1", userId: "user-doctor-1" })
     mockPrisma.doctorPatient.findUnique.mockResolvedValue(null)
-    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR" } }
+    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR", profileId: null } }
     const result = await requirePatientSelfOrAssignedDoctor(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(404)
@@ -96,7 +96,7 @@ describe("requirePatientSelfOrAssignedDoctor", () => {
   it("denies (404) a DOCTOR-role session with no linked Doctor record", async () => {
     mockPrisma.patient.findUnique.mockResolvedValue(patient)
     mockPrisma.doctor.findUnique.mockResolvedValue(null)
-    const session = { user: { id: "user-orphaned", email: "o@e.com", role: "DOCTOR" } }
+    const session = { user: { id: "user-orphaned", email: "o@e.com", role: "DOCTOR", profileId: null } }
     const result = await requirePatientSelfOrAssignedDoctor(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(404)
@@ -108,7 +108,7 @@ describe("requireDoctorAssignment", () => {
   const doctor = { id: "doctor-1", userId: "user-doctor-1" }
 
   it("returns 403 for a non-doctor role", async () => {
-    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT" } }
+    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT", profileId: null } }
     const result = await requireDoctorAssignment(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(403)
@@ -116,7 +116,7 @@ describe("requireDoctorAssignment", () => {
 
   it("returns 403 for a DOCTOR-role session with no linked Doctor record", async () => {
     mockPrisma.doctor.findUnique.mockResolvedValue(null)
-    const session = { user: { id: "user-orphaned", email: "o@e.com", role: "DOCTOR" } }
+    const session = { user: { id: "user-orphaned", email: "o@e.com", role: "DOCTOR", profileId: null } }
     const result = await requireDoctorAssignment(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(403)
@@ -126,7 +126,7 @@ describe("requireDoctorAssignment", () => {
     mockPrisma.doctor.findUnique.mockResolvedValue(doctor)
     mockPrisma.patient.findUnique.mockResolvedValue(patient)
     mockPrisma.doctorPatient.findUnique.mockResolvedValue(null)
-    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR" } }
+    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR", profileId: null } }
     const result = await requireDoctorAssignment(session, "patient-1")
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(404)
@@ -139,7 +139,7 @@ describe("requireDoctorAssignment", () => {
       doctorId: "doctor-1",
       patientId: "patient-1",
     })
-    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR" } }
+    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR", profileId: null } }
     const result = await requireDoctorAssignment(session, "patient-1")
     expect(result.ok).toBe(true)
     if (result.ok) {

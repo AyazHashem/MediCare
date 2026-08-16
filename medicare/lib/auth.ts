@@ -33,7 +33,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const isValid = await compare(password, user?.password ?? DUMMY_HASH)
         if (!user || !isValid) return null
 
-        return { id: user.id, email: user.email, role: user.role }
+        const profile =
+          user.role === "DOCTOR"
+            ? await prisma.doctor.findUnique({ where: { userId: user.id }, select: { id: true } })
+            : user.role === "PATIENT"
+              ? await prisma.patient.findUnique({ where: { userId: user.id }, select: { id: true } })
+              : null
+
+        return { id: user.id, email: user.email, role: user.role, profileId: profile?.id ?? null }
       },
     }),
   ],

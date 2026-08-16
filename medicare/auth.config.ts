@@ -19,12 +19,14 @@ export const authConfig = {
       if (user) {
         token.id = user.id as string
         token.role = (user as { role: string }).role
+        token.profileId = (user as { profileId: string | null }).profileId
       }
       return token
     },
     async session({ session, token }) {
       session.user.id = token.id as string
       session.user.role = token.role as string
+      session.user.profileId = token.profileId as string | null
       return session
     },
   },
