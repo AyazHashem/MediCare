@@ -1,5 +1,11 @@
-import { auth } from "@/lib/auth"
+import NextAuth from "next-auth"
 import { NextResponse } from "next/server"
+import { authConfig } from "@/auth.config"
+
+// Uses the Edge-safe authConfig directly (not lib/auth.ts) — see
+// auth.config.ts for why. This instance only verifies the existing JWT,
+// it never authenticates a new login, so it needs no adapter/providers.
+const { auth } = NextAuth(authConfig)
 
 export default auth((req) => {
   const { nextUrl, auth: session } = req

@@ -2,6 +2,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter"
 import { compare } from "bcryptjs"
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
+import { authConfig } from "@/auth.config"
 import { prisma } from "@/lib/prisma"
 
 // Constant-time-ish decoy hash so "no such user" and "wrong password" take
@@ -10,10 +11,11 @@ import { prisma } from "@/lib/prisma"
 // timing gap is a login-latency oracle for email enumeration.
 const DUMMY_HASH = "$2a$12$CwTycUXWue0Thq9StjUM0uJ8xLXQY.Vsjxxxxxxxxxxxxxxxxxxxx"
 
+// Node.js-only NextAuth instance (Prisma + bcryptjs) — used by API routes
+// and server components, never by middleware.ts (see auth.config.ts).
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  ...authConfig,
   adapter: PrismaAdapter(prisma),
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
   providers: [
     Credentials({
       credentials: {
@@ -35,18 +37,4 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id as string
-        token.role = (user as { role: string }).role
-      }
-      return token
-    },
-    async session({ session, token }) {
-      session.user.id = token.id as string
-      session.user.role = token.role as string
-      return session
-    },
-  },
 })
