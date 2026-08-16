@@ -4,7 +4,10 @@ import { createTheme } from "@mui/material/styles"
 // (Prototype/src/index.css, Prototype/src/imports/pasted_text/carenexus-dashboard.md).
 // Standardized here per the implementation plan's theme decision — see
 // BACKEND.md's Frontend Guidelines for the one-line note this file supersedes.
-const DISPLAY_FONT = "'Bricolage Grotesque', system-ui, sans-serif"
+// Fonts are loaded via next/font/google in app/layout.tsx, which exposes
+// them as the CSS variables referenced below (--font-display, --font-body).
+const DISPLAY_FONT = "var(--font-display), system-ui, sans-serif"
+const BODY_FONT = "var(--font-body), system-ui, -apple-system, sans-serif"
 
 export const theme = createTheme({
   palette: {
@@ -15,7 +18,7 @@ export const theme = createTheme({
     text: { primary: "#0F2E27", secondary: "#4E6C61" },
   },
   typography: {
-    fontFamily: "'Instrument Sans', system-ui, -apple-system, sans-serif",
+    fontFamily: BODY_FONT,
     h1: { fontFamily: DISPLAY_FONT },
     h2: { fontFamily: DISPLAY_FONT },
     h3: { fontFamily: DISPLAY_FONT },
