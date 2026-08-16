@@ -89,12 +89,14 @@ medicore/
 │   │   │       └── qr/route.ts
 │   │   ├── doctors/
 │   │   │   ├── route.ts
-│   │   │   └── [id]/route.ts
+│   │   │   └── [id]/
+│   │   │       ├── route.ts
+│   │   │       └── verify/route.ts   # PATCH, ADMIN only — approve a doctor
 │   │   ├── medications/
 │   │   │   ├── route.ts
 │   │   │   └── [id]/route.ts
 │   │   ├── calendar/route.ts
-│   │   ├── emergency/[id]/route.ts
+│   │   ├── emergency/[token]/route.ts
 │   │   └── scanner/route.ts
 │   ├── layout.tsx            # Root layout — ThemeProvider + SessionProvider
 │   ├── page.tsx              # Landing → redirects to /login
@@ -307,7 +309,7 @@ All API routes are under `/app/api/`. All protected routes require a valid sessi
 | POST | `/api/patients` | No | — | Register new patient |
 | GET | `/api/patients/[id]` | Yes | Any | Get patient detail |
 | PATCH | `/api/patients/[id]` | Yes | Any | Update patient |
-| DELETE | `/api/patients/[id]` | Yes | DOCTOR | Delete patient |
+| DELETE | `/api/patients/[id]` | Yes | DOCTOR (assigned) | Deactivate patient (soft delete — sets `deactivatedAt`, preserves history) |
 | GET | `/api/patients/[id]/medications` | Yes | Any | Patient medications |
 | GET | `/api/patients/[id]/reports` | Yes | Any | Patient reports |
 | POST | `/api/patients/[id]/reports` | Yes | DOCTOR | Add report |
@@ -316,7 +318,8 @@ All API routes are under `/app/api/`. All protected routes require a valid sessi
 | GET | `/api/patients/[id]/medical-profile` | Yes | Any | Get medical profile |
 | POST | `/api/patients/[id]/medical-profile` | Yes | Any | Create medical profile |
 | PATCH | `/api/patients/[id]/medical-profile` | Yes | Any | Update medical profile |
-| GET | `/api/patients/[id]/qr` | Yes | Any | Generate QR code (base64 PNG) |
+| GET | `/api/patients/[id]/qr` | Yes | Any | Generate QR code (base64 PNG), keyed on a revocable `emergencyToken`, not `Patient.id` |
+| POST | `/api/patients/[id]/qr` | Yes | Any | Rotate the emergency token, invalidating any previously issued QR/link |
 
 ### Doctors
 | Method | Route | Auth | Role | Description |
@@ -325,7 +328,8 @@ All API routes are under `/app/api/`. All protected routes require a valid sessi
 | POST | `/api/doctors` | No | — | Register new doctor |
 | GET | `/api/doctors/[id]` | Yes | Any | Get doctor detail |
 | PATCH | `/api/doctors/[id]` | Yes | DOCTOR | Update doctor |
-| DELETE | `/api/doctors/[id]` | Yes | DOCTOR | Delete doctor |
+| DELETE | `/api/doctors/[id]` | Yes | DOCTOR | Delete doctor (409 if the doctor has existing medication/prescription history) |
+| PATCH | `/api/doctors/[id]/verify` | Yes | ADMIN | Approve a doctor (`isVerified: true`) — required before the doctor can list patients or prescribe/report |
 
 ### Medications
 | Method | Route | Auth | Role | Description |
@@ -372,11 +376,10 @@ All API routes are under `/app/api/`. All protected routes require a valid sessi
 }
 ```
 
-**PUT body:**
+**PUT body:** `doctorId` is intentionally absent — the prescribing doctor is always derived server-side from the session via `requireDoctorAssignment`, never trusted from the client. Requires the caller be an assigned, `isVerified` doctor.
 ```ts
 {
   patientId: string,
-  doctorId: string,
   parsedData: {
     drugName: string,
     dosage: string,
@@ -391,7 +394,7 @@ All API routes are under `/app/api/`. All protected routes require a valid sessi
 ### Emergency (Public)
 | Method | Route | Auth | Description |
 |---|---|---|---|
-| GET | `/api/emergency/[id]` | **No** | Returns critical patient data for emergency services |
+| GET | `/api/emergency/[token]` | **No** | Returns critical patient data for emergency services. Keyed on `Patient.emergencyToken`, not `Patient.id` — rate-limited to 20 requests/minute per IP. |
 
 **Response shape:**
 ```ts
@@ -497,13 +500,16 @@ API routes serving both doctors and patients use role-based `where` clauses to f
 Before a doctor can assign medications to a patient, a `DoctorPatient` record must exist. The `POST /api/medications` route enforces this check. The frontend must provide a way to create this relationship (assign a doctor to a patient or vice versa).
 
 ### Emergency page is fully public
-`/emergency/[id]` and `GET /api/emergency/[id]` require no authentication. This is intentional — emergency services need access without logging in. The data returned is scoped to only what is medically necessary.
+`/emergency/[token]` and `GET /api/emergency/[token]` require no authentication. This is intentional — emergency services need access without logging in. The data returned is scoped to only what is medically necessary. The route is keyed on `Patient.emergencyToken` (a revocable UUID), not `Patient.id`, and is rate-limited — an internal database id would be a permanent, non-revocable, enumerable identifier for unauthenticated PHI access.
 
 ### Prisma 7 config
 Prisma 7 no longer accepts `url` in `schema.prisma`. The database URL lives in `prisma.config.ts` at the root. Do not move it back into the schema.
 
 ### QR code points to a URL, not raw data
-The QR code encodes `${NEXT_PUBLIC_APP_URL}/emergency/${patientId}` — a URL, not the raw JSON. This means emergency services get a clean, readable web page rather than a raw data dump. The frontend team must build `/emergency/[id]/page.tsx` as a clean, print-friendly, no-login page.
+The QR code encodes `${NEXT_PUBLIC_APP_URL}/emergency/${emergencyToken}` — a URL, not the raw JSON, and keyed on the rotatable token rather than `patientId`. This means emergency services get a clean, readable web page rather than a raw data dump. The frontend team must build `/emergency/[token]/page.tsx` as a clean, print-friendly, no-login page.
+
+### Doctor verification gate
+`Doctor.isVerified` defaults to `false` on registration. An `ADMIN`-role account must call `PATCH /api/doctors/[id]/verify` before that doctor can list patients (`GET /api/patients`) or create medications/prescriptions/reports. There is no admin console yet — approve via Prisma Studio or the endpoint directly with an ADMIN session. This is a minimal-viable stand-in for real medical-license verification, scoped for a class project rather than production use.
 
 ---
 

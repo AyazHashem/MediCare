@@ -6,15 +6,18 @@ export default auth((req) => {
   const isLoggedIn = !!session?.user
 
   const isAuthPage =
-    nextUrl.pathname.startsWith("/login") ||
-    nextUrl.pathname.startsWith("/register")
+    nextUrl.pathname.startsWith("/login") || nextUrl.pathname.startsWith("/register")
+  const isPublicPage = isAuthPage || nextUrl.pathname.startsWith("/emergency")
 
-  // Redirect unauthenticated users to login
-  if (!isLoggedIn && !isAuthPage) {
+  // Redirect unauthenticated users to login (except public pages, which
+  // includes /emergency — no-login access there is intentional, per
+  // BACKEND.md: emergency responders shouldn't need an account)
+  if (!isLoggedIn && !isPublicPage) {
     return NextResponse.redirect(new URL("/login", nextUrl))
   }
 
-  // Redirect logged in users away from auth pages
+  // Redirect logged in users away from the auth pages specifically —
+  // /emergency stays reachable for a logged-in user too
   if (isLoggedIn && isAuthPage) {
     return NextResponse.redirect(new URL("/patient", nextUrl))
   }

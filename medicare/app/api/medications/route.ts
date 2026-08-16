@@ -75,6 +75,12 @@ export async function POST(req: Request) {
     if (!authResult.ok) {
       return NextResponse.json({ error: authResult.error }, { status: authResult.status })
     }
+    if (!authResult.value.doctor.isVerified) {
+      return NextResponse.json(
+        { error: "Account pending verification" },
+        { status: 403 },
+      )
+    }
 
     const medication = await prisma.medication.create({
       data: {

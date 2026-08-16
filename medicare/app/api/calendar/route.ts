@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { logger } from "@/lib/logger"
 
 // GET /api/calendar?month=2024-01
 // Returns all active medications grouped by date for the given month
@@ -14,8 +15,8 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url)
     const month = searchParams.get("month") // format: "2024-01"
 
-    if (!month) {
-      return NextResponse.json({ error: "Month parameter required" }, { status: 400 })
+    if (!month || Number.isNaN(Date.parse(`${month}-01`))) {
+      return NextResponse.json({ error: "Invalid month parameter" }, { status: 400 })
     }
 
     // Build date range for the requested month
@@ -71,6 +72,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(calendar)
   } catch (error) {
+    logger.error("GET /api/calendar", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

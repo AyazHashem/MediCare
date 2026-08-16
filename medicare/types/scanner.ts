@@ -15,7 +15,6 @@ export interface ScanResult {
 
 export interface ScanConfirmPayload {
   patientId: string
-  doctorId: string
   parsedData: {
     drugName: string
     dosage: string

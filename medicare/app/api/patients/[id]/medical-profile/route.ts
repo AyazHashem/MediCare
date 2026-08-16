@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 
 const medicalProfileSchema = z.object({
-  bloodGroup: z.string().optional(),
+  bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).optional(),
   allergies: z.array(z.string()).optional().default([]),
   chronicConditions: z.array(z.string()).optional().default([]),
   hereditaryDiseases: z.array(z.string()).optional().default([]),

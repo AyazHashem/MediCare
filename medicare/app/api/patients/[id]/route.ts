@@ -1,7 +1,9 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import { auth } from "@/lib/auth"
+import { requireDoctorAssignment, requirePatientSelfOrAssignedDoctor } from "@/lib/authz"
+import { logger } from "@/lib/logger"
+import { prisma } from "@/lib/prisma"
 
 const updatePatientSchema = z.object({
   firstName: z.string().min(1).optional(),
@@ -12,19 +14,14 @@ const updatePatientSchema = z.object({
 
 type Params = { params: Promise<{ id: string }> }
 
-// GET /api/patients/[id] — fetch a single patient
+// GET /api/patients/[id] — self or assigned doctor only
 export async function GET(_req: Request, { params }: Params) {
   try {
-    const session = await auth()
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
     const { id } = await params
-
-    // Patients can only view their own profile
-    if (session.user.role === "PATIENT" && session.user.id !== id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    const session = await auth()
+    const authResult = await requirePatientSelfOrAssignedDoctor(session, id)
+    if (!authResult.ok) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status })
     }
 
     const patient = await prisma.patient.findUnique({
@@ -50,60 +47,57 @@ export async function GET(_req: Request, { params }: Params) {
 
     return NextResponse.json(patient)
   } catch (error) {
+    logger.error("GET /api/patients/[id]", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
 
-// PATCH /api/patients/[id] — update a patient
+// PATCH /api/patients/[id] — self or assigned doctor only
 export async function PATCH(req: Request, { params }: Params) {
   try {
-    const session = await auth()
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
     const { id } = await params
-
-    if (session.user.role === "PATIENT" && session.user.id !== id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    const session = await auth()
+    const authResult = await requirePatientSelfOrAssignedDoctor(session, id)
+    if (!authResult.ok) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status })
     }
 
     const body = await req.json()
     const parsed = updatePatientSchema.safeParse(body)
-
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues }, { status: 400 })
     }
 
-    const patient = await prisma.patient.update({
-      where: { id },
-      data: parsed.data,
-    })
-
+    const patient = await prisma.patient.update({ where: { id }, data: parsed.data })
     return NextResponse.json(patient)
   } catch (error) {
+    logger.error("PATCH /api/patients/[id]", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
 
-// DELETE /api/patients/[id] — delete a patient
+// DELETE /api/patients/[id] — soft delete, only a doctor assigned to this
+// patient. Sets deactivatedAt instead of removing the row, preserving every
+// cascade-linked Medication/Prescription/MedicalReport/MedicalProfile —
+// medical history is never hard-deleted, matching the single-medication
+// soft-cancel pattern already used by DELETE /api/medications/[id].
 export async function DELETE(_req: Request, { params }: Params) {
   try {
-    const session = await auth()
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    if (session.user.role !== "DOCTOR") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-    }
-
     const { id } = await params
+    const session = await auth()
+    const authResult = await requireDoctorAssignment(session, id)
+    if (!authResult.ok) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status })
+    }
 
-    await prisma.patient.delete({ where: { id } })
+    const patient = await prisma.patient.update({
+      where: { id },
+      data: { deactivatedAt: new Date() },
+    })
 
-    return NextResponse.json({ message: "Patient deleted" })
+    return NextResponse.json({ message: "Patient deactivated", patient })
   } catch (error) {
+    logger.error("DELETE /api/patients/[id]", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
