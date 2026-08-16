@@ -11,6 +11,7 @@ vi.mock("@/lib/prisma", () => ({
 import { prisma } from "@/lib/prisma"
 import {
   requireDoctorAssignment,
+  requirePatientSelf,
   requirePatientSelfOrAssignedDoctor,
   requireSession,
 } from "./authz"
@@ -146,5 +147,37 @@ describe("requireDoctorAssignment", () => {
       expect(result.value.doctor).toEqual(doctor)
       expect(result.value.patient).toEqual(patient)
     }
+  })
+})
+
+describe("requirePatientSelf", () => {
+  const patient = { id: "patient-1", userId: "user-patient-1" }
+
+  it("returns 401 with no session", async () => {
+    const result = await requirePatientSelf(null, "patient-1")
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.status).toBe(401)
+  })
+
+  it("returns 403 for a DOCTOR-role session, even one already assigned to the patient", async () => {
+    const session = { user: { id: "user-doctor-1", email: "d@e.com", role: "DOCTOR", profileId: null } }
+    const result = await requirePatientSelf(session, "patient-1")
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.status).toBe(403)
+  })
+
+  it("allows a patient acting on their own record", async () => {
+    mockPrisma.patient.findUnique.mockResolvedValue(patient)
+    const session = { user: { id: "user-patient-1", email: "a@b.com", role: "PATIENT", profileId: "patient-1" } }
+    const result = await requirePatientSelf(session, "patient-1")
+    expect(result.ok).toBe(true)
+  })
+
+  it("denies (404) a patient acting on someone else's record", async () => {
+    mockPrisma.patient.findUnique.mockResolvedValue(patient)
+    const session = { user: { id: "user-someone-else", email: "x@y.com", role: "PATIENT", profileId: "other" } }
+    const result = await requirePatientSelf(session, "patient-1")
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.status).toBe(404)
   })
 })

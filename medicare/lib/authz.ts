@@ -66,6 +66,30 @@ export async function requirePatientSelfOrAssignedDoctor(
 }
 
 /**
+ * Authorizes an action that must be initiated by the patient themself —
+ * stricter than requirePatientSelfOrAssignedDoctor, which also allows an
+ * already-assigned doctor through. Used for creating/revoking the
+ * DoctorPatient relationship itself: a doctor must never be able to add
+ * or remove themselves from a patient's care team, only the patient can.
+ */
+export async function requirePatientSelf(
+  session: AuthSession | null,
+  patientId: string,
+): Promise<AuthzResult<{ patient: Patient }>> {
+  const sessionResult = requireSession(session)
+  if (!sessionResult.ok) return sessionResult
+  const user = sessionResult.value
+
+  if (user.role !== "PATIENT") return FORBIDDEN
+
+  const patient = await prisma.patient.findUnique({ where: { id: patientId } })
+  if (!patient) return NOT_FOUND
+  if (patient.userId !== user.id) return NOT_FOUND
+
+  return { ok: true, value: { patient } }
+}
+
+/**
  * Authorizes a doctor-only mutation against a specific patient: the caller
  * must be role DOCTOR (403 otherwise) and have a confirmed DoctorPatient
  * link to the target patient (404 otherwise, same not-found-shaped response
