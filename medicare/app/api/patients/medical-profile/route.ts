@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 const medicalProfileSchema = z.object({
+  patientId: z.string().optional(),
   bloodGroup: z.string().optional(),
   allergies: z.array(z.string()).optional().default([]),
   chronicConditions: z.array(z.string()).optional().default([]),
@@ -12,17 +13,20 @@ const medicalProfileSchema = z.object({
   emergencyPhone: z.string().optional(),
 })
 
-type Params = { params: Promise<{ id: string }> }
-
-// GET /api/patients/[id]/medical-profile
-export async function GET(_req: Request, { params }: Params) {
+// GET /api/patients/medical-profile?id=patientId
+export async function GET(req: Request) {
   try {
     const session = await auth()
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { id } = await params
+    const { searchParams } = new URL(req.url)
+    const id = searchParams.get("id") || (session.user.role === "PATIENT" ? session.user.id : null)
+
+    if (!id) {
+      return NextResponse.json({ error: "Patient ID is required" }, { status: 400 })
+    }
 
     const profile = await prisma.medicalProfile.findUnique({
       where: { patientId: id },
@@ -43,26 +47,32 @@ export async function GET(_req: Request, { params }: Params) {
   }
 }
 
-// POST /api/patients/[id]/medical-profile — create profile
-export async function POST(req: Request, { params }: Params) {
+// POST /api/patients/medical-profile — create profile
+export async function POST(req: Request) {
   try {
     const session = await auth()
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { id } = await params
     const body = await req.json()
     const parsed = medicalProfileSchema.safeParse(body)
 
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
+      return NextResponse.json({ error: parsed.error.issues }, { status: 400 })
     }
+
+    const patientId = parsed.data.patientId || (session.user.role === "PATIENT" ? session.user.id : null)
+    if (!patientId) {
+      return NextResponse.json({ error: "Patient ID is required" }, { status: 400 })
+    }
+
+    const { patientId: _pid, ...data } = parsed.data
 
     const profile = await prisma.medicalProfile.create({
       data: {
-        patientId: id,
-        ...parsed.data,
+        patientId,
+        ...data,
       },
     })
 
@@ -72,28 +82,34 @@ export async function POST(req: Request, { params }: Params) {
   }
 }
 
-// PATCH /api/patients/[id]/medical-profile — update profile
-export async function PATCH(req: Request, { params }: Params) {
+// PATCH /api/patients/medical-profile — update or create profile
+export async function PATCH(req: Request) {
   try {
     const session = await auth()
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { id } = await params
     const body = await req.json()
     const parsed = medicalProfileSchema.safeParse(body)
 
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
+      return NextResponse.json({ error: parsed.error.issues }, { status: 400 })
     }
 
+    const patientId = parsed.data.patientId || (session.user.role === "PATIENT" ? session.user.id : null)
+    if (!patientId) {
+      return NextResponse.json({ error: "Patient ID is required" }, { status: 400 })
+    }
+
+    const { patientId: _pid, ...data } = parsed.data
+
     const profile = await prisma.medicalProfile.upsert({
-      where: { patientId: id },
-      update: parsed.data,
+      where: { patientId },
+      update: data,
       create: {
-        patientId: id,
-        ...parsed.data,
+        patientId,
+        ...data,
       },
     })
 

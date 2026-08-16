@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     const parsed = createPatientSchema.safeParse(body)
 
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
+      return NextResponse.json({ error: parsed.error.issues }, { status: 400 })
     }
 
     const { email, password, firstName, lastName, dateOfBirth, phoneNumber, address } = parsed.data
