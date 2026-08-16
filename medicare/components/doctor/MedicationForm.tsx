@@ -6,9 +6,11 @@ import Dialog from "@mui/material/Dialog"
 import DialogActions from "@mui/material/DialogActions"
 import DialogContent from "@mui/material/DialogContent"
 import DialogTitle from "@mui/material/DialogTitle"
+import MenuItem from "@mui/material/MenuItem"
 import Stack from "@mui/material/Stack"
 import TextField from "@mui/material/TextField"
 import { useState } from "react"
+import type { MedicationWithDoctor } from "@/types"
 
 export interface MedicationFormValues {
   name: string
@@ -43,15 +45,32 @@ const EMPTY_FORM: MedicationFormValues = {
   endDate: "",
 }
 
+function toFormValues(medication: MedicationWithDoctor): MedicationFormValues {
+  return {
+    name: medication.name,
+    dosage: medication.dosage,
+    frequency: medication.frequency,
+    startDate: new Date(medication.startDate).toISOString().slice(0, 10),
+    endDate: medication.endDate ? new Date(medication.endDate).toISOString().slice(0, 10) : "",
+  }
+}
+
 interface MedicationFormProps {
   open: boolean
   patientId: string
+  /** When provided, the form edits this existing medication (PATCH) instead
+   * of prescribing a new one (POST). */
+  medication?: MedicationWithDoctor
   onClose: () => void
   onSaved: () => void
 }
 
-export function MedicationForm({ open, patientId, onClose, onSaved }: MedicationFormProps) {
-  const [values, setValues] = useState<MedicationFormValues>(EMPTY_FORM)
+export function MedicationForm({ open, patientId, medication, onClose, onSaved }: MedicationFormProps) {
+  const isEditing = Boolean(medication)
+  const [values, setValues] = useState<MedicationFormValues>(
+    medication ? toFormValues(medication) : EMPTY_FORM,
+  )
+  const [status, setStatus] = useState(medication?.status ?? "ACTIVE")
   const [errors, setErrors] = useState<ReturnType<typeof validateMedicationForm>>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -72,27 +91,39 @@ export function MedicationForm({ open, patientId, onClose, onSaved }: Medication
     setServerError(null)
     setIsSubmitting(true)
     try {
-      const res = await fetch("/api/medications", {
-        method: "POST",
+      const res = await fetch(isEditing ? `/api/medications/${medication!.id}` : "/api/medications", {
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientId,
-          name: values.name,
-          dosage: values.dosage,
-          frequency: values.frequency,
-          startDate: values.startDate,
-          endDate: values.endDate || null,
-        }),
+        body: JSON.stringify(
+          isEditing
+            ? {
+                name: values.name,
+                dosage: values.dosage,
+                frequency: values.frequency,
+                endDate: values.endDate || undefined,
+                status,
+              }
+            : {
+                patientId,
+                name: values.name,
+                dosage: values.dosage,
+                frequency: values.frequency,
+                startDate: values.startDate,
+                endDate: values.endDate || null,
+              },
+        ),
       })
       const data = await res.json()
       if (!res.ok) {
-        setServerError(typeof data.error === "string" ? data.error : "Failed to prescribe medication")
+        setServerError(
+          typeof data.error === "string" ? data.error : "Failed to save this medication",
+        )
         return
       }
       setValues(EMPTY_FORM)
       onSaved()
     } catch {
-      setServerError("Failed to prescribe medication — please try again")
+      setServerError("Failed to save this medication — please try again")
     } finally {
       setIsSubmitting(false)
     }
@@ -100,7 +131,7 @@ export function MedicationForm({ open, patientId, onClose, onSaved }: Medication
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Prescribe medication</DialogTitle>
+      <DialogTitle>{isEditing ? "Edit medication" : "Prescribe medication"}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {serverError && <Alert severity="error">{serverError}</Alert>}
@@ -134,6 +165,7 @@ export function MedicationForm({ open, patientId, onClose, onSaved }: Medication
               {...field("startDate")}
               error={Boolean(errors.startDate)}
               helperText={errors.startDate}
+              disabled={isEditing}
               slotProps={{ inputLabel: { shrink: true } }}
               fullWidth
             />
@@ -147,12 +179,25 @@ export function MedicationForm({ open, patientId, onClose, onSaved }: Medication
               fullWidth
             />
           </Stack>
+          {isEditing && (
+            <TextField
+              select
+              label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
+              fullWidth
+            >
+              <MenuItem value="ACTIVE">Active</MenuItem>
+              <MenuItem value="COMPLETED">Completed</MenuItem>
+              <MenuItem value="CANCELLED">Cancelled</MenuItem>
+            </TextField>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="contained" onClick={handleSubmit} disabled={isSubmitting}>
-          {isSubmitting ? "Prescribing…" : "Prescribe"}
+          {isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Prescribe"}
         </Button>
       </DialogActions>
     </Dialog>

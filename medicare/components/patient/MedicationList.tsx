@@ -21,7 +21,12 @@ export function getMedicationStats(medications: MedicationWithDoctor[]) {
   return { active, total: medications.length, sorted }
 }
 
-export function MedicationList({ medications }: { medications: MedicationWithDoctor[] }) {
+interface MedicationListProps {
+  medications: MedicationWithDoctor[]
+  onEdit?: (medication: MedicationWithDoctor) => void
+}
+
+export function MedicationList({ medications, onEdit }: MedicationListProps) {
   const { active, total, sorted } = getMedicationStats(medications)
 
   if (total === 0) {
@@ -46,7 +51,7 @@ export function MedicationList({ medications }: { medications: MedicationWithDoc
       />
       <Stack spacing={1.5}>
         {sorted.map((medication) => (
-          <MedicationCard key={medication.id} medication={medication} />
+          <MedicationCard key={medication.id} medication={medication} onEdit={onEdit} />
         ))}
       </Stack>
     </Box>
