@@ -1,6 +1,6 @@
 "use client"
 
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline"
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined"
 import QrCode2Icon from "@mui/icons-material/QrCode2"
 import Alert from "@mui/material/Alert"
 import Avatar from "@mui/material/Avatar"
