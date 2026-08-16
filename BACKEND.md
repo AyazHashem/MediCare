@@ -510,7 +510,7 @@ The QR code encodes `${NEXT_PUBLIC_APP_URL}/emergency/${patientId}` — a URL, n
 ## Frontend Guidelines
 
 ### MUI Theme
-The MUI theme is defined in `lib/theme.ts`. Primary color is deep medical teal `#1a6b5a`. Always use theme tokens (`primary.main`, `text.secondary`, etc.) rather than hardcoded hex values in components.
+The MUI theme is defined in `lib/theme.ts`, built around the CareNexus design reference's full palette (primary teal `#0E7C6B`, secondary/attention `#E1A32E`, emergency-only error `#C62B2B`). Always use theme tokens (`primary.main`, `text.secondary`, etc.) rather than hardcoded hex values in components.
 
 ### Providers
 `app/layout.tsx` wraps the app in:

@@ -80,7 +80,7 @@ export async function PUT(req: Request) {
     const parsed = confirmSchema.safeParse(body)
 
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
+      return NextResponse.json({ error: parsed.error.issues }, { status: 400 })
     }
 
     const { patientId, doctorId, parsedData } = parsed.data

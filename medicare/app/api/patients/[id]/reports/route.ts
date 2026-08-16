@@ -51,7 +51,7 @@ export async function POST(req: Request, { params }: Params) {
     const parsed = createReportSchema.safeParse(body)
 
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors }, { status: 400 })
+      return NextResponse.json({ error: parsed.error.issues }, { status: 400 })
     }
 
     const report = await prisma.medicalReport.create({
