@@ -4,11 +4,12 @@ import { auth } from "@/lib/auth"
 import { requireDoctorAssignment, requirePatientSelfOrAssignedDoctor } from "@/lib/authz"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
+import { isValidPhoneNumber } from "@/lib/utils"
 
 const updatePatientSchema = z.object({
   firstName: z.string().min(1).optional(),
   lastName: z.string().min(1).optional(),
-  phoneNumber: z.string().optional(),
+  phoneNumber: z.string().refine(isValidPhoneNumber, "Enter a valid phone number").optional(),
   address: z.string().optional(),
 })
 

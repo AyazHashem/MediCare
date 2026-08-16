@@ -5,7 +5,7 @@ import { getDoctorRecord } from "@/lib/authz"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit"
-import { isValidDateString } from "@/lib/utils"
+import { isValidDateString, isValidPhoneNumber } from "@/lib/utils"
 
 const createPatientSchema = z.object({
   email: z.string().email(),
@@ -13,7 +13,7 @@ const createPatientSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   dateOfBirth: z.string().refine(isValidDateString, "Invalid date"),
-  phoneNumber: z.string().optional(),
+  phoneNumber: z.string().refine(isValidPhoneNumber, "Enter a valid phone number").optional(),
   address: z.string().optional(),
 })
 

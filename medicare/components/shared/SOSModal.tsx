@@ -33,12 +33,22 @@ export function SOSModal({ patientId, open, onClose }: SOSModalProps) {
   const [phase, setPhase] = useState<Phase>("idle")
   const [progress, setProgress] = useState(0)
   const [profile, setProfile] = useState<MedicalProfile | null>(null)
+  const [prevOpen, setPrevOpen] = useState(open)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // Reset hold-progress state when the dialog transitions to open, computed
+  // during render (not an effect) per React's "adjusting state when a prop
+  // changes" pattern — avoids the extra commit an effect-based reset causes.
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setPhase("idle")
+      setProgress(0)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
-    setPhase("idle")
-    setProgress(0)
     fetch(`/api/patients/${patientId}/medical-profile`)
       .then((res) => (res.ok ? res.json() : null))
       .then(setProfile)

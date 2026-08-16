@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit"
+import { isValidPhoneNumber } from "@/lib/utils"
 
 const createDoctorSchema = z.object({
   email: z.string().email(),
@@ -12,7 +13,7 @@ const createDoctorSchema = z.object({
   lastName: z.string().min(1),
   specialization: z.string().min(1),
   licenseNumber: z.string().min(1),
-  phoneNumber: z.string().optional(),
+  phoneNumber: z.string().refine(isValidPhoneNumber, "Enter a valid phone number").optional(),
 })
 
 const PAGE_LIMIT = 25

@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth"
 import { requirePatientSelfOrAssignedDoctor } from "@/lib/authz"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
+import { isValidPhoneNumber } from "@/lib/utils"
 
 const medicalProfileSchema = z.object({
   bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).optional(),
@@ -12,7 +13,7 @@ const medicalProfileSchema = z.object({
   chronicConditions: z.array(z.string()).optional().default([]),
   hereditaryDiseases: z.array(z.string()).optional().default([]),
   emergencyContact: z.string().optional(),
-  emergencyPhone: z.string().optional(),
+  emergencyPhone: z.string().refine(isValidPhoneNumber, "Enter a valid phone number").optional(),
 })
 
 type Params = { params: Promise<{ id: string }> }

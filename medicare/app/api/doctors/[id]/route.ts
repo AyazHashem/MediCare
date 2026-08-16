@@ -4,12 +4,13 @@ import { z } from "zod"
 import { auth } from "@/lib/auth"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
+import { isValidPhoneNumber } from "@/lib/utils"
 
 const updateDoctorSchema = z.object({
   firstName: z.string().min(1).optional(),
   lastName: z.string().min(1).optional(),
   specialization: z.string().min(1).optional(),
-  phoneNumber: z.string().optional(),
+  phoneNumber: z.string().refine(isValidPhoneNumber, "Enter a valid phone number").optional(),
 })
 
 type Params = { params: Promise<{ id: string }> }

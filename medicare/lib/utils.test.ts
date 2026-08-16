@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getErrorMessage, isValidDateString } from "./utils"
+import { getErrorMessage, isValidDateString, isValidPhoneNumber } from "./utils"
 
 describe("getErrorMessage", () => {
   it("returns the message from an Error instance", () => {
@@ -22,5 +22,19 @@ describe("isValidDateString", () => {
   it("rejects an unparseable date string", () => {
     expect(isValidDateString("not-a-date")).toBe(false)
     expect(isValidDateString("")).toBe(false)
+  })
+})
+
+describe("isValidPhoneNumber", () => {
+  it("accepts common phone formats", () => {
+    expect(isValidPhoneNumber("+1 555-123-4567")).toBe(true)
+    expect(isValidPhoneNumber("(555) 123-4567")).toBe(true)
+    expect(isValidPhoneNumber("5551234567")).toBe(true)
+  })
+
+  it("rejects obviously invalid values", () => {
+    expect(isValidPhoneNumber("abc")).toBe(false)
+    expect(isValidPhoneNumber("123")).toBe(false)
+    expect(isValidPhoneNumber("")).toBe(false)
   })
 })
