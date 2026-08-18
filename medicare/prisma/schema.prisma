@@ -64,6 +64,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Session {
@@ -73,6 +74,8 @@ model Session {
   expires      DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model VerificationToken {
@@ -93,6 +96,7 @@ model Doctor {
   specialization String
   licenseNumber  String   @unique
   phoneNumber    String?
+  isVerified     Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -105,15 +109,17 @@ model Doctor {
 // ─── Patient ──────────────────────────────────────────────────────────────────
 
 model Patient {
-  id          String    @id @default(cuid())
-  userId      String    @unique
-  firstName   String
-  lastName    String
-  dateOfBirth DateTime
-  phoneNumber String?
-  address     String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  firstName      String
+  lastName       String
+  dateOfBirth    DateTime
+  phoneNumber    String?
+  address        String?
+  emergencyToken String?   @unique
+  deactivatedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   doctors       DoctorPatient[]
@@ -134,6 +140,7 @@ model DoctorPatient {
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
   @@id([doctorId, patientId])
+  @@index([patientId])
 }
 
 // ─── Medication ───────────────────────────────────────────────────────────────
@@ -155,6 +162,9 @@ model Medication {
 
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor  Doctor  @relation(fields: [doctorId], references: [id])
+
+  @@index([patientId, status, startDate])
+  @@index([doctorId, status, startDate])
 }
 
 // ─── Prescription ─────────────────────────────────────────────────────────────
@@ -172,6 +182,9 @@ model Prescription {
 
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor  Doctor  @relation(fields: [doctorId], references: [id])
+
+  @@index([patientId])
+  @@index([doctorId])
 }
 
 // ─── Medical Report ───────────────────────────────────────────────────────────
@@ -188,6 +201,8 @@ model MedicalReport {
   updatedAt DateTime   @updatedAt
 
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
 }
 
 model MedicalProfile {
