@@ -5,7 +5,9 @@ import { defineConfig } from "prisma/config";
 
 // dotenv/config only loads ".env" by default; this project follows Next.js's
 // convention of putting local secrets in .env.local instead.
-config({ path: ".env.local" });
+config({
+  path: process.env.NODE_ENV === "test" ? ".env.test" : ".env.local",
+});
 
 export default defineConfig({
   schema: "./prisma/schema.prisma",
